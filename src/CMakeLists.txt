@@ -1,0 +1,16 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "i2c_bus.c"
+        "i2c_scanner.c"
+        "imu.c"
+        "sensor_calibration.c"
+        "orientation.c"
+        "telemetry.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        esp_driver_i2c
+        esp_driver_uart
+        log
+)

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101820">
+    <title>Gesture Drone Simulator</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Gesture drone simulator home">
+        <span class="brand-mark">G</span>
+        <span>GESTURE<span class="brand-light">FLIGHT</span></span>
+      </a>
+      <div class="topbar-right">
+        <span class="virtual-badge">VIRTUAL ONLY</span>
+        <span id="websocket-status" class="connection-chip">
+          <span class="status-dot"></span>
+          <span>Connecting to bridge…</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <section class="flight-panel" aria-label="Three-dimensional drone simulation">
+        <div id="scene-container" class="scene-container">
+          <div class="scene-topline">
+            <div>
+              <span class="eyebrow">SIMULATION ENVIRONMENT</span>
+              <h1>Gesture flight</h1>
+            </div>
+            <div id="flight-mode" class="flight-mode mode-waiting">WAITING</div>
+          </div>
+          <div class="scene-bottomline">
+            <div>
+              <span class="eyebrow">ALTITUDE</span>
+              <strong><span id="altitude">0.4</span><small> m</small></strong>
+            </div>
+            <div>
+              <span class="eyebrow">HORIZONTAL SPEED</span>
+              <strong><span id="speed">0.0</span><small> m/s</small></strong>
+            </div>
+            <div class="scene-help">Keyboard test: arrows move · A/D yaw · W/S altitude · N captures neutral</div>
+          </div>
+          <div id="scene-error" class="scene-error" hidden></div>
+        </div>
+      </section>
+
+      <aside class="control-panel" aria-label="Flight dashboard">
+        <section class="panel-card">
+          <div class="card-heading">
+            <div>
+              <span class="eyebrow">RAW / ABSOLUTE TELEMETRY</span>
+              <h2>Orientation</h2>
+            </div>
+            <span id="sensor-status" class="small-status">NO DATA</span>
+          </div>
+          <div class="attitude-layout">
+            <div id="attitude-indicator" class="attitude-indicator" aria-label="Attitude indicator">
+              <div id="attitude-horizon" class="attitude-horizon">
+                <span class="horizon-sky"></span>
+                <span class="horizon-ground"></span>
+                <span class="horizon-line"></span>
+              </div>
+              <span class="attitude-crosshair"></span>
+            </div>
+            <div class="angle-grid">
+              <div class="angle-value"><span>ROLL</span><strong id="roll">—</strong><small>deg</small></div>
+              <div class="angle-value"><span>PITCH</span><strong id="pitch">—</strong><small>deg</small></div>
+              <div class="angle-value"><span>YAW</span><strong id="yaw">—</strong><small>deg</small></div>
+            </div>
+          </div>
+          <div id="yaw-source" class="card-footnote">Waiting for orientation data</div>
+        </section>
+
+        <section class="panel-card">
+          <div class="card-heading">
+            <div>
+              <span class="eyebrow">VIRTUAL COMMANDS</span>
+              <h2>Movement</h2>
+            </div>
+            <span id="arm-state" class="small-status">DISARMED</span>
+          </div>
+          <div class="movement-readouts">
+            <div><span>FORWARD / BACK</span><strong id="forward-command">0</strong><small>%</small></div>
+            <div><span>LEFT / RIGHT</span><strong id="lateral-command">0</strong><small>%</small></div>
+            <div><span>YAW RATE</span><strong id="yaw-command">0</strong><small>%</small></div>
+            <div><span>ALTITUDE INPUT</span><strong id="throttle-command">0</strong><small>%</small></div>
+          </div>
+          <label class="sensitivity-control" for="sensitivity">
+            <span>GESTURE SENSITIVITY</span>
+            <strong><span id="sensitivity-value">1.00</span>×</strong>
+            <input id="sensitivity" type="range" min="0.25" max="2" step="0.05" value="1">
+          </label>
+          <div class="mapping-tuning">
+            <label for="dead-zone">
+              <span>DEADZONE <strong><span id="dead-zone-value">3.0</span>°</strong></span>
+              <input id="dead-zone" type="range" min="0" max="10" step="0.5" value="3">
+            </label>
+            <label for="full-scale">
+              <span>FULL-SCALE TILT <strong><span id="full-scale-value">35</span>°</strong></span>
+              <input id="full-scale" type="range" min="5" max="90" step="1" value="35">
+            </label>
+            <label for="smoothing">
+              <span>SMOOTHING <strong><span id="smoothing-value">0.12</span> s</strong></span>
+              <input id="smoothing" type="range" min="0" max="0.5" step="0.02" value="0.12">
+            </label>
+          </div>
+        </section>
+
+        <section class="panel-card diagnostic-card">
+          <div class="card-heading">
+            <div>
+              <span class="eyebrow">ORIENTATION → CONTROL TRACE</span>
+              <h2>Live mapping diagnostics</h2>
+            </div>
+            <span id="debug-source" class="small-status">WAITING</span>
+          </div>
+          <div class="diagnostic-block">
+            <span class="diagnostic-label">RAW / ABSOLUTE (ESP32 PACKET)</span>
+            <div class="diagnostic-values">
+              <span>R <b id="raw-roll">—</b></span>
+              <span>P <b id="raw-pitch">—</b></span>
+              <span>Y <b id="raw-yaw">—</b></span>
+            </div>
+          </div>
+          <div class="diagnostic-block">
+            <span class="diagnostic-label">NEUTRAL REFERENCE</span>
+            <div class="diagnostic-values">
+              <span>R <b id="neutral-roll">—</b></span>
+              <span>P <b id="neutral-pitch">—</b></span>
+              <span>Y <b id="neutral-yaw">—</b></span>
+            </div>
+          </div>
+          <div class="diagnostic-block">
+            <span class="diagnostic-label">CALIBRATED (NEUTRAL-RELATIVE)</span>
+            <div class="diagnostic-values">
+              <span>R <b id="calibrated-roll">—</b></span>
+              <span>P <b id="calibrated-pitch">—</b></span>
+              <span>Y <b id="calibrated-yaw">—</b></span>
+            </div>
+          </div>
+          <div class="diagnostic-block">
+            <span class="diagnostic-label">RELATIVE ROLL / PITCH</span>
+            <div class="diagnostic-values">
+              <span>R <b id="relative-roll">—</b></span>
+              <span>P <b id="relative-pitch">—</b></span>
+            </div>
+          </div>
+          <div class="diagnostic-block command-debug">
+            <span class="diagnostic-label">NORMALIZED COMMANDS (−1.00 … +1.00)</span>
+            <div class="diagnostic-values">
+              <span>F/B <b id="normalized-forward">0.00</b></span>
+              <span>L/R <b id="normalized-lateral">0.00</b></span>
+              <span>Yaw <b id="normalized-yaw">0.00</b></span>
+              <span>Alt <b id="normalized-altitude">0.00</b></span>
+            </div>
+          </div>
+          <p class="card-footnote">The ESP32 sends fused angles after sensor calibration; “calibrated” here means relative to the captured hand-neutral pose.</p>
+        </section>
+
+        <section class="panel-card safety-card">
+          <div class="card-heading">
+            <div>
+              <span class="eyebrow">FLIGHT SAFETY</span>
+              <h2>Control</h2>
+            </div>
+            <span id="serial-status" class="small-status">SERIAL OFFLINE</span>
+          </div>
+          <div class="button-stack">
+            <button id="neutral-button" class="button button-primary" type="button" disabled>
+              Capture neutral <kbd>N</kbd>
+            </button>
+            <div class="button-row">
+              <button id="emergency-button" class="button button-danger" type="button">
+                Emergency stop <kbd>Space</kbd>
+              </button>
+              <button id="reset-button" class="button button-secondary" type="button">
+                Reset <kbd>R</kbd>
+              </button>
+            </div>
+          </div>
+          <div class="throttle-row">
+            <span>Altitude target</span>
+            <div>
+              <button id="throttle-down" class="step-button" type="button" aria-label="Lower altitude" disabled>−</button>
+              <button id="throttle-up" class="step-button" type="button" aria-label="Raise altitude" disabled>+</button>
+            </div>
+          </div>
+          <button id="keyboard-test-button" class="button button-secondary keyboard-test-button" type="button" aria-pressed="false">
+            Enable keyboard test <kbd>T</kbd>
+          </button>
+          <p class="card-footnote">Test mode: ↑/↓ forward/back, ←/→ left/right, A/D yaw, W/S altitude. It bypasses serial only inside this virtual simulator.</p>
+          <p id="notice" class="notice" aria-live="polite">Start the Python bridge to connect.</p>
+        </section>
+
+        <section class="panel-card telemetry-card">
+          <div class="card-heading">
+            <div>
+              <span class="eyebrow">LINK HEALTH</span>
+              <h2>Telemetry</h2>
+            </div>
+            <span id="packet-sequence" class="small-status">SEQ —</span>
+          </div>
+          <div class="telemetry-grid">
+            <div><span>COM PORT</span><strong id="com-port">—</strong></div>
+            <div><span>PACKET AGE</span><strong id="packet-age">—</strong></div>
+            <div><span>SEQUENCE GAPS</span><strong id="sequence-gaps">0</strong></div>
+            <div><span>REJECTED LINES</span><strong id="invalid-lines">0</strong></div>
+          </div>
+          <p id="link-warning" class="card-footnote">Serial data and browser link are both required for movement.</p>
+        </section>
+      </aside>
+    </main>
+    <footer>
+      <span>SIMULATION ONLY · NO MOTOR OUTPUT</span>
+      <span>Forward: hand pitch · Lateral: hand roll · Heading: hand yaw · Altitude: keyboard</span>
+    </footer>
+  </body>
+</html>
